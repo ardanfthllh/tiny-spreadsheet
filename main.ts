@@ -1,10 +1,9 @@
 import fs from'node:fs';
-const I='/input',O='/output';
-const E=e=>({e}),ie=v=>v&&v.e,isN=v=>typeof v=='number',isS=v=>typeof v=='string',isB=v=>typeof v=='boolean';
+const I=process.env.MAKEFUN_INPUT_DIR??'/input',O=process.env.MAKEFUN_OUTPUT_DIR??'/output';
+const E=e=>({e}),ie=v=>v?.e,isN=v=>v===+v,isS=v=>v?.charAt,isB=v=>v===!0||v===!1;
 const V=E('#VALUE!'),D=E('#DIV/0!'),R=E('#REF!'),A=E('#N/A'),U=E('#NUM!'),M=E('#NAME?');
-const TOK=/\s*(?:(\d+(?:\.\d+)?)|("(?:[^"]|"")*")|(\$?[A-Z]\$?[1-9]\d{0,2}(?::\$?[A-Z]\$?[1-9]\d{0,2})?)(?![\w.(])|([A-Za-z_][A-Za-z0-9_.]*)|(<>|<=|>=|[-+*/^&=<>%(),]))/y;
-const at=s=>[s.charCodeAt(0)-64,+s.slice(1)];
-const EP=Date.UTC(1899,11,30);
+const TOK=/\s*(?:(\d+(?:\.\d+)?)|("(?:[^"]|"")*")|(\$?[A-Z]\$?[1-9]\d?\d?(?::\$?[A-Z]\$?[1-9]\d?\d?)?)(?![\w.(])|([A-Za-z_][\w.]*)|(<>|<=|>=|[-+*/^&=<>%(),]))/y;
+const at=s=>[s.charCodeAt()-64,+s.slice(1)];
 function parse(src){
  const t=[];let m,i=0;
  for(TOK.lastIndex=0;TOK.lastIndex<src.length&&(m=TOK.exec(src));)t.push(m);
@@ -44,7 +43,7 @@ function wb(text){
  }
  const fin=x=>isFinite(x)?x:U;
  const get=(c,r)=>{const x=C[r*32+c];if(!x)return null;if(!x.a||x.v!==undefined)return x.v;if(circ.has(x))return E('#CIRC!');const v=ev(x.a);x.v=v==null?0:v;return x.v};
- const NT=/^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*(%?)\s*$/;
+ const NT=/^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(%?)\s*$/i;
  const N=v=>{if(v==null||isN(v))return v||0;if(ie(v))return v;if(isB(v))return v?1:0;const m=NT.exec(v);return m?m[2]?+m[1]/100:+m[1]:V};
  const T=v=>{if(isS(v))return v;if(v==null)return'';if(ie(v))return v;if(isB(v))return v?'TRUE':'FALSE';return''+ +v.toPrecision(15)};
  const B=v=>{if(isB(v))return v;if(ie(v))return v;if(v==null||isN(v))return!!v;return(u=>u=='TRUE'?true:u=='FALSE'?false:V)(v.toUpperCase())};
@@ -66,7 +65,7 @@ function wb(text){
  const Z=n=>{const v=N(ev(n));return ie(v)?v:Math.trunc(v)};
  const cnt=(a,l,h)=>a.length>=l&&a.length<=h;
  const side=(a,l)=>{if(!cnt(a,1,2))return V;const t=T(ev(a[0]));if(ie(t))return t;const n=Z(a[1]||['l',1]);if(ie(n))return n;if(n<0)return V;return l?t.slice(0,n):n?t.slice(-n):''};
- const part=(a,k)=>{if(!cnt(a,1,1))return V;let n=N(ev(a[0]));if(ie(n))return n;n=Math.floor(n);if(n<61||n>2958465)return U;const d=new Date(EP+n*864e5);return k==0?d.getUTCFullYear():k==1?d.getUTCMonth()+1:d.getUTCDate()};
+ const part=(a,k)=>{if(!cnt(a,1,1))return V;let n=N(ev(a[0]));if(ie(n))return n;n|=0;if(n<61||n>2958465)return U;const d=new Date(n*864e5-2209161600000);return k==0?d.getUTCFullYear():k==1?d.getUTCMonth()+1:d.getUTCDate()};
  const vl=(a,l,h)=>{if(!cnt(a,l,h))return V;const v=ev(a[0]);if(ie(v))return v;if(v==null)return A;const q=rect(a[1]);if(!q)return V;return[v,q]};
  const F={
   SUM:a=>{const x=sm(a);return ie(x)?x:fin(x[0])},
@@ -80,7 +79,7 @@ function wb(text){
   CONCAT:a=>{const r=a.flatMap(x=>{const q=rect(x);return q?all(q):[ev(x)]}).map(T);for(const t of r)if(ie(t))return t;return r.join('')},
   LEFT:a=>side(a,1),RIGHT:a=>side(a,0),
   LEN:a=>{if(!cnt(a,1,1))return V;const t=T(ev(a[0]));return ie(t)?t:t.length},
-  DATE:a=>{if(!cnt(a,3,3))return V;const[y,m,d]=a.map(Z);for(const v of[y,m,d])if(ie(v))return v;if(y<1900||y>9999)return U;const s=(Date.UTC(y,m-1,d)-EP)/864e5;return s>=61&&s<=2958465?s:U},
+  DATE:a=>{if(!cnt(a,3,3))return V;const[y,m,d]=a.map(Z);for(const v of[y,m,d])if(ie(v))return v;if(y<1900||y>9999)return U;const s=(Date.UTC(y,m-1,d)+2209161600000)/864e5;return s>=61&&s<=2958465?s:U},
   YEAR:a=>part(a,0),MONTH:a=>part(a,1),DAY:a=>part(a,2)
  };
  const bi=n=>{
@@ -90,12 +89,12 @@ function wb(text){
   const x=N(a);if(ie(x))return x;const y=N(b);if(ie(y))return y;
   if(o=='+')return fin(x+y);if(o=='-')return fin(x-y);if(o=='*')return fin(x*y);
   if(o=='/')return y==0?D:fin(x/y);
-  if(x==0&&y==0)return U;if(x==0&&y<0)return D;
+  if(x==0)return y==0?U:y<0?D:0;
   const p=x**y;return p!=p?U:fin(p);
  };
  function ev(n){const k=n[0];
   return k=='l'?n[1]:k=='g'?n[5]?get(n[1],n[2]):V:k=='m'?M:k=='n'?(v=>n[1]=='+'?v:(x=>ie(x)?x:x==0?0:-x)(N(v)))(ev(n[2])):k=='p'?(x=>ie(x)?x:x/100)(N(ev(n[1]))):k=='f'?(f=>f?f(n[2]):M)(F[n[1]]):bi(n)}
- const fmt=v=>ie(v)?v.e:isS(v)?JSON.stringify(v):isB(v)?v?'TRUE':'FALSE':String(v||0);
+ const fmt=v=>ie(v)?v.e:isS(v)?JSON.stringify(v):isB(v)?v?'TRUE':'FALSE':''+(v||0);
  return L.map(([f,c,r])=>f+'\t'+fmt(get(c,r))+'\n').join('');
 }
-for(const id of fs.readdirSync(I))fs.mkdirSync(O+'/'+id,{recursive:true}),fs.writeFileSync(O+'/'+id+'/values.txt',wb(fs.readFileSync(I+'/'+id+'/workbook.txt','utf8')));
+for(const id of fs.readdirSync(I))fs.mkdirSync(O+'/'+id,{recursive:!0}),fs.writeFileSync(O+'/'+id+'/values.txt',wb(fs.readFileSync(I+'/'+id+'/workbook.txt','utf8')));
